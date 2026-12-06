@@ -1,0 +1,112 @@
+name: KLTravel
+options:
+  bundleIdPrefix: com.kl
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    MARKETING_VERSION: "5.15.0"
+    CURRENT_PROJECT_VERSION: "51500"
+    SWIFT_VERSION: "5.10"
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGNING_ALLOWED: "NO"
+    CODE_SIGNING_REQUIRED: "NO"
+    CODE_SIGN_IDENTITY: ""
+packages:
+  KLTravelCore:
+    path: Packages/KLTravelCore
+targets:
+  KLTravel:
+    type: application
+    platform: iOS
+    sources:
+      - App/Sources
+      - App/Resources
+      - App/Assets.xcassets
+    dependencies:
+      - package: KLTravelCore
+      - target: KLTravelWidget
+        embed: true
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: KL Travel
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIAppFonts: [dm_sans_regular.ttf, dm_sans_medium.ttf, dm_sans_semibold.ttf, dm_sans_bold.ttf]
+        NSLocationWhenInUseUsageDescription: KL Travel uses your location for travel times to your next stop and, if you turn it on, to show you on your group's map.
+        NSCameraUsageDescription: KL Travel uses the camera to photograph receipts.
+        NSPhotoLibraryUsageDescription: KL Travel adds receipts and booking screenshots you pick from your photos.
+        NSFaceIDUsageDescription: KL Travel locks your document vault with Face ID.
+        UIBackgroundModes: [fetch]
+        BGTaskSchedulerPermittedIdentifiers: [com.kl.travel.refresh]
+        CFBundleURLTypes:
+          - CFBundleURLName: com.kl.travel
+            CFBundleURLSchemes: [kltravel, com.kl.travel]
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: KL Travel trip
+            LSHandlerRank: Owner
+            LSItemContentTypes: [com.kl.travel.kltrip]
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: com.kl.travel.kltrip
+            UTTypeDescription: KL Travel trip
+            UTTypeConformsTo: [public.json]
+            UTTypeTagSpecification:
+              public.filename-extension: [kltrip]
+        LSSupportsOpeningDocumentsInPlace: false
+        GoogleIOSClientID: $(GOOGLE_IOS_CLIENT_ID)
+        GiveawayRedeemURL: $(GIVEAWAY_REDEEM_URL)
+        MapsAPIKey: $(MAPS_API_KEY)
+        AppGroup: group.com.kl.travel
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.kl.travel
+        PRODUCT_NAME: KLTravel
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1"
+        GOOGLE_IOS_CLIENT_ID: ""
+        GIVEAWAY_REDEEM_URL: ""
+        MAPS_API_KEY: ""
+  KLTravelWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Widget/Sources
+    dependencies:
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: KL Travel
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+        AppGroup: group.com.kl.travel
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.kl.travel.widget
+        PRODUCT_NAME: KLTravelWidget
+        TARGETED_DEVICE_FAMILY: "1"
+  KLTravelTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - AppTests
+    dependencies:
+      - target: KLTravel
+schemes:
+  KLTravel:
+    build:
+      targets:
+        KLTravel: all
+    test:
+      targets:
+        - KLTravelTests
+        - package: KLTravelCore/KLTravelCoreTests

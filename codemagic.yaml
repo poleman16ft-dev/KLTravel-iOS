@@ -1,0 +1,63 @@
+# KL Travel iOS: test on the simulator, then build an unsigned .ipa for sideloading (same approach as KL Goals).
+# Email: set NOTIFY_EMAIL in Codemagic (App settings > Environment variables, group "notify").
+workflows:
+  ios-test-build:
+    name: KL Travel iOS test + unsigned IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: latest
+      groups:
+        - notify
+      vars:
+        APP_VERSION: "5.15.0"
+    triggering:
+      events: [push]
+      branch_patterns:
+        - pattern: main
+          include: true
+    scripts:
+      - name: Generate the Xcode project
+        script: |
+          brew install xcodegen
+          xcodegen generate
+      - name: Core tests (Swift package)
+        script: |
+          cd Packages/KLTravelCore && swift test 2>&1 | tail -40
+      - name: App tests on the iPhone simulator
+        script: |
+          SIM=$(xcrun simctl list devices available | grep -m1 -o "iPhone 1[5-7][^(]*" | sed 's/ *$//')
+          echo "Simulator: $SIM"
+          set -o pipefail
+          xcodebuild test -project KLTravel.xcodeproj -scheme KLTravel -destination "platform=iOS Simulator,name=$SIM" \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tail -200
+      - name: Build for iPhone without code signing
+        script: |
+          set -o pipefail
+          xcodebuild -project KLTravel.xcodeproj -scheme KLTravel -configuration Release -sdk iphoneos \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" 2>&1 | tail -80
+      - name: Package unsigned .ipa
+        script: |
+          mkdir -p out/Payload
+          cp -R build/Build/Products/Release-iphoneos/KLTravel.app out/Payload/
+          cd out && zip -qry "KLTravel_v${APP_VERSION}_unsigned.ipa" Payload
+      - name: Save IPA to GitHub (branch ipa-builds)
+        script: |
+          set +e
+          cd "$CM_BUILD_DIR"
+          git config user.name "Codemagic"; git config user.email "build@codemagic.invalid"
+          cp "out/KLTravel_v${APP_VERSION}_unsigned.ipa" /tmp/
+          git checkout -q --orphan ipa-builds && git rm -rqf . >/dev/null 2>&1
+          cp "/tmp/KLTravel_v${APP_VERSION}_unsigned.ipa" .
+          git add "KLTravel_v${APP_VERSION}_unsigned.ipa" && git commit -qm "iOS v${APP_VERSION} unsigned IPA"
+          git push -f origin ipa-builds || echo "PUSH FAILED (no write access)"
+          exit 0
+    artifacts:
+      - out/*.ipa
+    publishing:
+      email:
+        recipients:
+          - $NOTIFY_EMAIL
+        notify:
+          success: true
+          failure: true
