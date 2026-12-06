@@ -75,7 +75,7 @@ public extension CheckoutTravel {
 public final class TravelModel {
     public let env: AppEnv
     public var prefs: Prefs { env.prefs }
-    var store: TravelStore { env.store }
+    public var store: TravelStore { env.store }
     public weak var platform: TravelPlatform?
     public let repo: SheetRepository
     public let group: GroupController

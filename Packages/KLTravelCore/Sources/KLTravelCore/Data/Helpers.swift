@@ -110,7 +110,7 @@ public enum WebLink {
     public static let BASE = "https://poleman16ft-dev.github.io/KLTravel/"
     private static let SHEET_ID = Rx("^[A-Za-z0-9_-]{20,}$")
     /// URLEncoder.encode(s, "UTF-8") with "+" -> "%20".
-    static func enc(_ s: String) -> String {
+    public static func enc(_ s: String) -> String {
         var allowed = CharacterSet.alphanumerics.intersection(CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"))
         allowed.insert(charactersIn: ".-*_")
         return s.addingPercentEncoding(withAllowedCharacters: allowed) ?? s
