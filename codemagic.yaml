@@ -26,10 +26,10 @@ workflows:
           cd Packages/KLTravelCore && swift test 2>&1 | tail -40
       - name: App tests on the iPhone simulator
         script: |
-          SIM=$(xcrun simctl list devices available | grep -m1 -o "iPhone 1[5-7][^(]*" | sed 's/ *$//')
-          echo "Simulator: $SIM"
+          SIM_ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print(next(x['udid'] for k in sorted(d,reverse=True) for x in d[k] if x['name'].startswith('iPhone')))")
+          echo "Simulator: $SIM_ID"
           set -o pipefail
-          xcodebuild test -project KLTravel.xcodeproj -scheme KLTravel -destination "platform=iOS Simulator,name=$SIM" \
+          xcodebuild test -project KLTravel.xcodeproj -scheme KLTravel -destination "id=$SIM_ID" \
             CODE_SIGNING_ALLOWED=NO 2>&1 | tail -200
       - name: Build for iPhone without code signing
         script: |
