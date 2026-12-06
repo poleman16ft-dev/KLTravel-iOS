@@ -124,7 +124,7 @@ enum BackgroundCheck {
         if app.prefs.alertsEnabled && app.prefs.flightKey.isNotBlank {
             let now = LocalDateTime.now()
             for f in t.items where f.isFlight && f.flight.isNotBlank {
-                guard let s = f.start, LocalDateTime.minutesBetween(now, s) in -120...(36 * 60) else { continue }
+                guard let s = f.start, (-120...(36 * 60)).contains(LocalDateTime.minutesBetween(now, s)) else { continue }
                 _ = try? await FlightUpdater.refresh(app.prefs, f, notify: { title, body in app.platform.notify(id: "flight_\(f.id)", title: title, body: body, itemId: f.id) })
             }
         }
