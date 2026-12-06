@@ -25,6 +25,13 @@ enum AppInfo {
 final class KeychainStore: SecretStore, @unchecked Sendable {
     let service: String
     init(service: String = "com.kl.travel") { self.service = service }
+    /// False when the app has no Keychain entitlement (e.g. an unsigned simulator build).
+    func isAvailable() -> Bool {
+        let probe = "__probe__"
+        set(probe, "1")
+        defer { set(probe, nil) }
+        return get(probe) == "1"
+    }
     func get(_ key: String) -> String? {
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: key,
                                 kSecReturnData as String: true, kSecMatchLimit as String: kSecMatchLimitOne]

@@ -13,8 +13,10 @@ final class AppTests: XCTestCase {
         XCTAssertFalse(entries.isEmpty)
         XCTAssertTrue(entries.contains { $0.title.contains(AppInfo.version) }, "CHANGELOG has an entry for \(AppInfo.version)")
     }
-    func testKeychainRoundTrip() {
+    func testKeychainRoundTrip() throws {
         let k = KeychainStore(service: "com.kl.travel.tests")
+        // An unsigned simulator build has no Keychain access (errSecMissingEntitlement); a signed/sideloaded app does.
+        try XCTSkipUnless(k.isAvailable(), "Keychain not available to an unsigned simulator build")
         k.set("x", "secret"); XCTAssertEqual(k.get("x"), "secret")
         k.set("x", nil); XCTAssertNil(k.get("x"))
     }
