@@ -12,7 +12,7 @@ import KLTravelCore
 // The iPhone side of everything KLTravelCore leaves to the platform.
 
 enum AppInfo {
-    static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "5.15.0" }
+    static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "5.16.0" }
     static func plist(_ key: String) -> String { (Bundle.main.object(forInfoDictionaryKey: key) as? String ?? "").trimmingCharacters(in: .whitespaces) }
     static var googleClientId: String { plist("GoogleIOSClientID") }
     static var redeemUrl: String { plist("GiveawayRedeemURL") }

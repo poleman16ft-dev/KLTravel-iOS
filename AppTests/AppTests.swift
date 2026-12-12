@@ -20,7 +20,12 @@ final class AppTests: XCTestCase {
         k.set("x", "secret"); XCTAssertEqual(k.get("x"), "secret")
         k.set("x", nil); XCTAssertNil(k.get("x"))
     }
-    func testVersionMatchesAndroid() { XCTAssertEqual(AppInfo.version, "5.15.0") }
+    func testVersionMatchesAndroid() { XCTAssertEqual(AppInfo.version, "5.16.0") }
+    /// 5.16.0: the in-app logo is the new wide "Travel" logo.
+    func testLogoIsTheWideTravelLogo() throws {
+        let img = try XCTUnwrap(UIImage(named: "KLLogo"))
+        XCTAssertGreaterThan(img.size.width, img.size.height * 1.5)
+    }
     @MainActor func testAppStateStarts() {
         let s = AppState()
         XCTAssertNotNil(s.travel); XCTAssertNotNil(s.planner)
