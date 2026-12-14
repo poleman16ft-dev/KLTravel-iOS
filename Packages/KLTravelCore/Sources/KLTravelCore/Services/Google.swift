@@ -84,7 +84,12 @@ public enum RoutesClient {
         let live = env.prefs.liveTraffic
         let ck = RouteCache.key(origin, dest, mode, live)
         if let c = RouteCache.shared.get(ck) { return c }
-        guard let key = env.mapsKey else { throw KLError("No Google Maps key yet. Add one in Travel settings.") }
+        guard let key = env.mapsKey else { throw KLError("No Maps key yet. Add a free Geoapify key or a Google key in Travel settings.") }
+        if Geoapify.isKey(key) {
+            let result = try await Geoapify.route(env, key.trimmed, origin, dest, mode)
+            RouteCache.shared.put(ck, result)
+            return result
+        }
         try GoogleUsage.require(env.prefs, .ROUTES)
         var body: [String: Any] = ["origin": placeJson(origin), "destination": placeJson(dest), "travelMode": mode.api, "units": "IMPERIAL"]
         if mode.api == "DRIVE" && !live { body["routingPreference"] = "TRAFFIC_UNAWARE" }
@@ -152,7 +157,12 @@ public enum PlacePhotoClient {
     }
     public static func fetch(_ env: AppEnv, _ name: String, _ address: String) async throws -> PlacePhoto? {
         if let c = cached(env, name, address) { return c }
-        guard let key = env.mapsKey else { throw KLError("Add your Google Maps key in Travel settings to see photos.") }
+        guard let key = env.mapsKey else { throw KLError("Add your Maps key in Travel settings to see photos.") }
+        if Geoapify.isKey(key) {
+            let w = try await env.http.get(WikiPhoto.url(name), headers: ["User-Agent": Geoapify.UA])
+            guard (200...299).contains(w.code), let src = WikiPhoto.parse(w.body, name) else { return nil }
+            return try await save(env, name, address, src, "Wikipedia")
+        }
         var seen = Set<String>()
         let query = [name, address].filter { $0.isNotBlank && seen.insert($0).inserted }.joined(separator: ", ")
         try GoogleUsage.require(env.prefs, .PLACES)
@@ -164,12 +174,15 @@ public enum PlacePhotoClient {
         let m = try await env.http.get("https://places.googleapis.com/v1/\(found.0)/media?maxWidthPx=900&skipHttpRedirect=true", headers: h)
         guard (200...299).contains(m.code) else { throw AppEnv.googleError(m, "Places API") }
         guard let uri = parsePhotoUri(m.body) else { return nil }
-        let (code, data) = try await env.http.bytes(uri)
+        return try await save(env, name, address, uri, found.1)
+    }
+    static func save(_ env: AppEnv, _ name: String, _ address: String, _ uri: String, _ credit: String?) async throws -> PlacePhoto {
+        let (code, data) = try await env.http.bytes(uri, headers: ["User-Agent": Geoapify.UA])   // Wikimedia refuses blank agents
         guard (200...299).contains(code) else { throw KLError("Photo download failed (HTTP \(code)).") }
         let base = cacheName(name, address), d = env.dir("hotel_photos")
         try data.write(to: d.appendingPathComponent("\(base).jpg"), options: .atomic)
-        if let c = found.1 { try? c.write(to: d.appendingPathComponent("\(base).credit"), atomically: true, encoding: .utf8) }
-        return PlacePhoto(file: d.appendingPathComponent("\(base).jpg"), credit: found.1)
+        if let c = credit { try? c.write(to: d.appendingPathComponent("\(base).credit"), atomically: true, encoding: .utf8) }
+        return PlacePhoto(file: d.appendingPathComponent("\(base).jpg"), credit: credit)
     }
 }
 
@@ -233,6 +246,8 @@ public struct Lounge: Hashable, Codable, Sendable { public let id: String, name:
 public struct AirportLounges: Hashable, Codable, Sendable { public let code: String, centerLat: Double, centerLng: Double, lounges: [Lounge], fetchedAt: Int64 }
 
 public enum LoungeClient {
+    public static let GEOAPIFY_NO_LOUNGES = "Geoapify has no lounge list. Use Search lounges in Google Maps."
+    public static func mapsSearchUrl(_ code: String) -> String { "https://www.google.com/maps/search/?api=1&query=" + WebLink.enc("airport lounge \(code)") }
     static let SEARCH = "https://places.googleapis.com/v1/places:searchText"
     static let FRESH_MS: Int64 = 30 * 24 * 3600 * 1000
     static let RADIUS_M = 4000.0
@@ -274,6 +289,7 @@ public enum LoungeClient {
         if !force, let o = old, SheetRepository.nowMs() - o.fetchedAt < FRESH_MS { return o }
         do {
             guard let key = env.mapsKey else { throw KLError("Add your Google Maps key in Travel settings to see lounges.") }
+            if Geoapify.isKey(key) { throw KLError(GEOAPIFY_NO_LOUNGES) }
             let hint = addressHint.substringBefore(",").trimmed
             let airportName = hint.containsIgnoreCase("airport") ? hint : "\(code) airport"
             guard let airport = parsePlaces(try await post(env, key, "places.location,places.displayName", ["textQuery": "\(airportName) (\(code))", "maxResultCount": 1])).first else {

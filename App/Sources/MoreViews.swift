@@ -121,10 +121,11 @@ struct SettingsView: View {
     var body: some View {
         let p = vm.prefs
         Form {
-            Section("Google Maps key") {
-                SecureField("AIza…", text: $mapsKey).textInputAutocapitalization(.never)
-                Button("Save key") { p.mapsKey = mapsKey; vm.syncMessage = mapsKey.isEmpty ? "Maps key removed" : "Maps key saved" }
-                Text("Used for travel times, place photos and lounges. Restrict it to the iOS app com.kl.travel in Google Cloud.").font(KL.font(12)).foregroundStyle(.secondary)
+            Section("Maps key (free Geoapify or Google)") {
+                SecureField("Geoapify key or AIza…", text: $mapsKey).textInputAutocapitalization(.never)
+                Button("Save key") { p.mapsKey = mapsKey.trimmingCharacters(in: .whitespaces); vm.syncMessage = mapsKey.isEmpty ? "Maps key removed" : (Geoapify.isKey(mapsKey) ? "Geoapify key saved" : "Maps key saved") }
+                Text("Free, no card: sign up at Geoapify with Google, make a project, and paste its API key here (3,000 lookups a day). Drive times have no live traffic, transit is approximate, photos come from Wikipedia and lounges open in Google Maps. A Google key (starts with AIza) still works; restrict it to the iOS app com.kl.travel.").font(KL.font(12)).foregroundStyle(.secondary)
+                Button("Get a free Geoapify key") { openURL(Geoapify.SIGNUP_URL) }
                 Toggle("Live traffic for drives", isOn: Binding(get: { p.liveTraffic }, set: { p.liveTraffic = $0 }))
             }
             Section("Flight updates") {
@@ -505,6 +506,10 @@ struct SetupView: View {
                     TextField("Trip name", text: $name)
                     TextField("Google Sheets link", text: $link).textInputAutocapitalization(.never)
                     Button("Add trip") { if vm.addTrip(name.isEmpty ? "My trip" : name, link) { vm.finishSetup() } }.disabled(link.trimmed.isEmpty)
+                }
+                Section("Travel times and maps (free)") {
+                    Text("1. Tap the button and sign in to Geoapify with Google.\n2. Make a project (any name, e.g. KL Travel).\n3. Copy its API key and paste it in Travel settings > Maps key. Free, no card, 3,000 lookups a day.").font(KL.font(13))
+                    Button("Get a free Geoapify key") { openURL(Geoapify.SIGNUP_URL) }
                 }
                 Section { Button("Skip for now") { vm.finishSetup() } }
             }.navigationTitle("Setup")

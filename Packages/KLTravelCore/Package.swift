@@ -8,7 +8,7 @@ let package = Package(
     platforms: [.iOS(.v17), .macOS(.v14)],
     products: [.library(name: "KLTravelCore", targets: ["KLTravelCore"])],
     targets: [
-        .target(name: "KLTravelCore"),
+        .target(name: "KLTravelCore", resources: [.copy("Resources/airports_iata.csv")]),
         .testTarget(name: "KLTravelCoreTests", dependencies: ["KLTravelCore"], resources: [.copy("Resources")]),
     ]
 )

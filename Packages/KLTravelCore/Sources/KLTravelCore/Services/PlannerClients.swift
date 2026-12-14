@@ -74,7 +74,12 @@ public final class PlacesClient: @unchecked Sendable {
     let transport: Transport, apiKey: String, bundleId: String
     public init(_ transport: Transport, apiKey: String, bundleId: String = "com.kl.travel") { self.transport = transport; self.apiKey = apiKey; self.bundleId = bundleId }
     public func search(_ query: String, max: Int = 5) async throws -> [PlannerPlace] {
-        if apiKey.isBlank { throw NetworkException(message: "Add your Google Maps key in Travel settings (More > Settings) first. It also does place lookups here.") }
+        if apiKey.isBlank { throw NetworkException(message: "Add your Maps key (free Geoapify or Google) in Travel settings (More > Settings) first. It also does place lookups here.") }
+        if Geoapify.isKey(apiKey) {
+            let res = try await transport.get(Geoapify.searchUrl(apiKey.trimmed, query, max), headers: ["User-Agent": Geoapify.UA])
+            if !(200...299).contains(res.code) { throw NetworkException(message: "Places lookup failed: HTTP \(res.code)") }
+            return Geoapify.parseSearch(res.body).map { PlannerPlace(name: $0.name, address: $0.address, phone: "", types: [$0.category]) }
+        }
         let body = String(data: try JSONSerialization.data(withJSONObject: ["textQuery": query, "maxResultCount": max]), encoding: .utf8)
         let res = try await transport.send("POST", "https://places.googleapis.com/v1/places:searchText", headers: [
             "Content-Type": "application/json", "X-Goog-Api-Key": apiKey,

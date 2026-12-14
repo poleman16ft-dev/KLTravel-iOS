@@ -105,6 +105,8 @@ struct DetailView: View {
             Card {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Lounges at \(code)").font(KL.font(15, .semibold))
+                    // 5.17.1: free, no key; the only lounge list with a Geoapify key.
+                    Button("Search lounges in Google Maps") { openURL(LoungeClient.mapsSearchUrl(code)) }.buttonStyle(.bordered)
                     let mine = LoungeProgram.effective(vm.prefs.loungePrograms, item.cabin)
                     if let l = lounges {
                         if l.lounges.isEmpty { Text("No lounges found near the airport.").font(KL.font(13)).foregroundStyle(.secondary) }
