@@ -13,12 +13,20 @@ struct DetailView: View {
     @State private var lounges: AirportLounges?
     @State private var loungeError: String?
 
+    /// Built in steps: as one expression inside `body`, the Swift compiler can time out on it.
+    private var whenText: String {
+        var text: String = Fmt.dayHeading(item.date)
+        if let start = item.start { text += " · " + Fmt.clock(start) }
+        if let end = item.end { text += " – " + Fmt.clock(end) }
+        return text
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 RowPhotoView(item: item)
                 Text(item.title).font(KL.font(22, .semibold)).strikethrough(item.skipped)
-                Text(Fmt.dayHeading(item.date) + (item.start.map { " · " + Fmt.clock($0) } ?? "") + (item.end.map { " – " + Fmt.clock($0) } ?? ""))
+                Text(whenText)
                     .font(KL.font(15)).foregroundStyle(.secondary)
                 if !item.location.isEmpty { Label(item.location, systemImage: "mappin").font(KL.font(15)) }
                 if !item.address.isEmpty { Button { openURL(mapsURL(item.address)) } label: { Label(item.address, systemImage: "map") }.font(KL.font(14)) }
