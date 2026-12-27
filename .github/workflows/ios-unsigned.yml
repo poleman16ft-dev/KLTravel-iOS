@@ -1,0 +1,47 @@
+# Builds an unsigned KLTravel .ipa for sideloading and saves it on the ipa-builds branch (same steps as codemagic.yaml).
+# Runs on pushes to the ios-build branch, or by hand from the Actions tab.
+name: iOS unsigned build
+on:
+  push:
+    branches: [ios-build]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Core tests
+        run: |
+          set -o pipefail
+          cd Packages/KLTravelCore && swift test 2>&1 | tail -60
+      - name: Generate the Xcode project
+        run: brew install xcodegen && xcodegen generate
+      - name: App tests on the iPhone simulator
+        run: |
+          SIM_ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print(next(x['udid'] for k in sorted(d,reverse=True) for x in d[k] if x['name'].startswith('iPhone')))")
+          set +e
+          xcodebuild test -project KLTravel.xcodeproj -scheme KLTravel -destination "id=$SIM_ID" CODE_SIGNING_ALLOWED=NO > /tmp/simtest.log 2>&1
+          RC=$?
+          grep -E "error:|failed \\(|Executed [0-9]+ tests" /tmp/simtest.log | sort -u | head -80
+          exit $RC
+      - name: Build for iPhone without code signing
+        run: |
+          set -o pipefail
+          xcodebuild -project KLTravel.xcodeproj -scheme KLTravel -configuration Release -sdk iphoneos -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" 2>&1 | grep -E "error:|BUILD (SUCCEEDED|FAILED)" | sort -u
+      - name: Save the .ipa to branch ipa-builds
+        run: |
+          VER=$(grep -m1 MARKETING_VERSION project.yml | sed 's/[^0-9.]//g')
+          IPA="KLTravel_v${VER}_unsigned.ipa"
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R build/Build/Products/Release-iphoneos/KLTravel.app "$RUNNER_TEMP/ipa/Payload/"
+          (cd "$RUNNER_TEMP/ipa" && zip -qry "$RUNNER_TEMP/$IPA" Payload)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
+          git fetch -q --depth 1 origin ipa-builds
+          git worktree add -q "$RUNNER_TEMP/out" FETCH_HEAD
+          cp "$RUNNER_TEMP/$IPA" "$RUNNER_TEMP/out/"
+          cd "$RUNNER_TEMP/out" && git add "$IPA" && git commit -qm "iOS v$VER unsigned IPA" && git push origin HEAD:ipa-builds
